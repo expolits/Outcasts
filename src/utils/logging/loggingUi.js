@@ -49,6 +49,7 @@ export const DASHBOARD_CATEGORY_LABELS = {
   message: 'Messages',
   role: 'Roles',
   member: 'Members',
+  leveling: 'Leveling',
   reactionrole: 'Reaction Roles',
   giveaway: 'Giveaways',
   counter: 'Counters',
