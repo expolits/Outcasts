@@ -15,6 +15,17 @@ const durationChoices = [
     { name: "1 week", value: 10080 },
 ];
 
+const UNIT_MINUTES = { s: 1 / 60, m: 1, min: 1, h: 60, d: 1440, w: 10080 };
+
+// Prefix commands pass the raw text (e.g. "1h", "30m", "2d"); a bare number means minutes.
+function parseDurationMinutes(raw) {
+    if (typeof raw !== 'string') return null;
+    const match = raw.trim().toLowerCase().match(/^(\d+)\s*(s|m|min|h|d|w)?$/);
+    if (!match) return null;
+    const minutes = Math.ceil(Number(match[1]) * UNIT_MINUTES[match[2] || 'm']);
+    return minutes > 0 ? minutes : null;
+}
+
 export default {
     data: new SlashCommandBuilder()
         .setName("timeout")
@@ -52,7 +63,9 @@ export default {
 
         const targetUser = interaction.options.getUser("target");
         const member = interaction.options.getMember("target");
-        const durationMinutes = interaction.options.getInteger("duration");
+        const rawDuration = interaction.options.get?.("duration");
+        const durationMinutes =
+            parseDurationMinutes(rawDuration) ?? interaction.options.getInteger("duration");
         const reason = interaction.options.getString("reason") || "No reason provided";
 
         if (!targetUser) {
