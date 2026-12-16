@@ -11,6 +11,9 @@ import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
 
 const TEXT_CHANNEL_TYPES = [ChannelType.GuildText, ChannelType.GuildAnnouncement];
 
+// Role names (lowercased, spaces/dashes removed) that get pinged alongside @here.
+const ROLE_NAMES = ['chatrevive', 'chatreive'];
+
 export default {
     data: new SlashCommandBuilder()
         .setName('chatrevive')
@@ -59,13 +62,18 @@ export default {
             });
         }
 
+        const role = interaction.guild.roles.cache.find((r) =>
+            ROLE_NAMES.includes(r.name.toLowerCase().replace(/[\s_-]+/g, '')),
+        );
+        const roleMention = role ? ` ${role}` : '';
+
         const sent = await channel.send({
-            content: '@here 💬 Chat revive! Who\'s around? Say something!',
-            allowedMentions: { parse: ['everyone'] },
+            content: `@here${roleMention} lets revive chat`,
+            allowedMentions: { parse: ['everyone'], roles: role ? [role.id] : [] },
         });
 
         await InteractionHelper.safeEditReply(interaction, {
-            embeds: [successEmbed('Chat Revive Sent', `Pinged @here. [Jump to message](${sent.url})`)],
+            embeds: [successEmbed('Chat Revive Sent', `Pinged @here${role ? ` and ${role}` : ''}. [Jump to message](${sent.url})`)],
             flags: MessageFlags.Ephemeral,
         });
     },
