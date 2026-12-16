@@ -251,7 +251,12 @@ class TitanBot extends Client {
   setupCronJobs() {
     cron.schedule('0 6 * * *', runSafeTask('birthday_check', () => checkBirthdays(this)));
     cron.schedule('* * * * *', runSafeTask('giveaway_check', () => checkGiveaways(this)));
-    cron.schedule('0 * * * *', runSafeTask('chat_revive', () => sendChatRevive(this)));
+    // First chat revive 3 minutes after startup, then every hour after that.
+    const runChatRevive = runSafeTask('chat_revive', () => sendChatRevive(this));
+    this.chatReviveTimeout = setTimeout(() => {
+      runChatRevive();
+      this.chatReviveInterval = setInterval(runChatRevive, 60 * 60 * 1000);
+    }, 3 * 60 * 1000);
     cron.schedule('*/15 * * * *', runSafeTask('counter_update', () => this.updateAllCounters()));
   }
 
@@ -342,6 +347,8 @@ class TitanBot extends Client {
       
       logger.info('Stopping cron jobs...');
       cron.getTasks().forEach(task => task.stop());
+      clearTimeout(this.chatReviveTimeout);
+      clearInterval(this.chatReviveInterval);
       logger.info('✅ Cron jobs stopped');
 
       logger.info('Stopping music players...');
