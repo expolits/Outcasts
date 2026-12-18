@@ -1,7 +1,7 @@
 import { logger } from '../utils/logger.js';
 
-const API_URL = 'https://api.anthropic.com/v1/messages';
-const MODEL = process.env.AI_CHAT_MODEL || 'claude-haiku-4-5';
+const MODEL = process.env.AI_CHAT_MODEL || 'gemini-2.5-flash';
+const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 const CHANNEL_NAME = 'talk-to-bot';
 const HISTORY_LIMIT = 10;
 const COOLDOWN_MS = 3000;
@@ -35,9 +35,9 @@ async function buildHistory(message, botId) {
 export async function handleAiChat(message, client) {
   if (!isAiChatChannel(message.channel) || !message.content?.trim()) return false;
 
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    logger.warn('AI chat: ANTHROPIC_API_KEY is not set');
+    logger.warn('AI chat: GEMINI_API_KEY is not set');
     return false;
   }
 
@@ -50,12 +50,16 @@ export async function handleAiChat(message, client) {
     const messages = await buildHistory(message, client.user.id);
     const res = await fetch(API_URL, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 600, system: SYSTEM_PROMPT, messages }),
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+        generationConfig: { maxOutputTokens: 600 },
+      }),
     });
-    if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    if (!res.ok) throw new Error(`Gemini API ${res.status}: ${(await res.text()).slice(0, 300)}`);
     const data = await res.json();
-    const reply = data.content?.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+    const reply = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
     if (reply) await message.reply({ content: reply.slice(0, 1900), allowedMentions: { parse: [], repliedUser: false } });
   } catch (error) {
     logger.error('AI chat failed:', error);
