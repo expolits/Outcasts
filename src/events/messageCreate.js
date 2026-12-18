@@ -7,6 +7,7 @@ import { getPrefixRestriction } from '../config/commands/prefixRestrictions.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
 import { getCommandPrefix, getBotMessage, isBotOwner, isCommandCategoryEnabled, isMaintenanceMode } from '../config/bot.js';
 import { enforceAbuseProtection, formatCooldownDuration } from '../utils/abuseProtection.js';
+import { handleAiChat } from '../services/aiChatService.js';
 import { createEmbed } from '../utils/embeds.js';
 import { isCommandEnabled } from '../services/commandAccessService.js';
 import {
@@ -31,6 +32,12 @@ export default {
       }
 
       await handlePrefixCommand(message, client);
+
+      const guildConfig = await getGuildConfig(client, message.guild.id);
+      const prefix = guildConfig?.prefix || getCommandPrefix();
+      if (!parsePrefixCommand(message.content, prefix)) {
+        await handleAiChat(message, client);
+      }
     } catch (error) {
       logger.error('Error in messageCreate event:', error);
     }
